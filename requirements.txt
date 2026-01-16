@@ -1,0 +1,7 @@
+stable-ts
+openai-whisper
+cutlet
+fugashi
+unidic-lite
+typer
+ffmpeg-python
