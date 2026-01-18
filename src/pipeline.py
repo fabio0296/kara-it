@@ -1,11 +1,13 @@
-from .interfaces import ITranscriber, IRomanizer, IFormatter
-from .impl import StableWhisperTranscriber, CutletRomanizer, AssFormatter, SrtFormatter
-from .encoder import Encoder
+from .shared.types import ITranscriber, IRomanizer, IFormatter
+from .transcribe import WhisperTranscriber
+from .romanize import CutletRomanizer
+from .formatter import AssFormatter, SrtFormatter, TxtFormatter
+from .burn import Encoder
 import os
 
 class KaraokePipeline:
     def __init__(self, model_size: str = "base"):
-        self.transcriber: ITranscriber = StableWhisperTranscriber(model_size)
+        self.transcriber: ITranscriber = WhisperTranscriber(model_size)
         self.romanizer: IRomanizer = CutletRomanizer()
         self.encoder: Encoder = Encoder()
         
@@ -14,7 +16,10 @@ class KaraokePipeline:
             output_format: str = "ass", 
             karaoke_mode: bool = False,
             burn_in: bool = True,
-            video_format: str = "mkv"):
+            video_format: str = "mkv",
+            demucs: bool = False,
+            vad: bool = False,
+            save_vocals: bool = False):
         """
         Executes the main pipeline.
         
@@ -29,8 +34,16 @@ class KaraokePipeline:
         if not os.path.exists(input_video):
             raise FileNotFoundError(f"Input file not found: {input_video}")
             
+        base_name = os.path.splitext(input_video)[0]
+        
         # 1. Transcribe
-        segments = self.transcriber.transcribe(input_video)
+        transcribe_kwargs = {}
+        if save_vocals and demucs:
+            vocals_filename = f"{base_name}_vocals.wav"
+            transcribe_kwargs["save_vocals_path"] = vocals_filename
+            print(f"Vocals will be saved to: {vocals_filename}")
+            
+        segments = self.transcriber.transcribe(input_video, demucs=demucs, vad=vad, **transcribe_kwargs)
         
         # 2. Romanize
         segments = self.romanizer.romanize(segments)
@@ -40,6 +53,9 @@ class KaraokePipeline:
         if output_format.lower() == 'ass':
             formatter = AssFormatter()
             ext = '.ass'
+        elif output_format.lower() == 'txt':
+            formatter = TxtFormatter()
+            ext = '.txt'
         else:
             formatter = SrtFormatter()
             ext = '.srt'
@@ -49,7 +65,10 @@ class KaraokePipeline:
         subtitle_content = formatter.format(segments, karaoke_mode=karaoke_mode)
         
         # Save subtitle file
-        base_name = os.path.splitext(input_video)[0]
+        # base_name is already defined above if we moved it, but let's be safe and ensure it is available if we reordered
+        if 'base_name' not in locals():
+            base_name = os.path.splitext(input_video)[0]
+            
         subtitle_path = f"{base_name}{ext}"
         
         with open(subtitle_path, "w", encoding="utf-8") as f:

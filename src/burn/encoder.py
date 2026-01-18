@@ -2,6 +2,8 @@ import ffmpeg
 import os
 
 class Encoder:
+    """FFmpeg-based video encoder for burning subtitles."""
+    
     def burn_subtitles(self, video_path: str, subtitle_path: str, output_path: str):
         """
         Burns subtitles into the video using FFmpeg.

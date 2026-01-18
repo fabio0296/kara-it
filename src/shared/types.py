@@ -61,8 +61,16 @@ class TranscriptSegment:
 
 class ITranscriber(ABC):
     @abstractmethod
-    def transcribe(self, audio_path: str) -> List[TranscriptSegment]:
-        """Transcribes audio file into segments with timestamps."""
+    def transcribe(self, audio_path: str, demucs: bool = False, vad: bool = False, **kwargs) -> List['TranscriptSegment']:
+        """
+        Transcribes the given audio/video file.
+        
+        Args:
+            audio_path: Path to the input media file.
+            demucs: If True, use Demucs for vocal isolation.
+            vad: If True, use Voice Activity Detection.
+            **kwargs: Additional parameters for specific implementations (e.g., save_vocals_path).
+        """
         pass
 
 class IRomanizer(ABC):

@@ -38,3 +38,9 @@ karaoke-test*
 
 # Downloaded Models (if any localized)
 *.pt
+
+# Poetry
+.venv/
+poetry.lock
+dist/
+*.egg-info/

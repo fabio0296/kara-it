@@ -1,0 +1,32 @@
+[tool.poetry]
+name = "kara-it"
+version = "0.1.0"
+description = "Video to Romaji Karaoke Tool - Automatically generates Japanese karaoke subtitles"
+authors = ["Fabio Carballo <fabio.carballo@example.com>"]
+readme = "README.md"
+packages = [{include = "src"}]
+
+[tool.poetry.dependencies]
+python = "^3.9"
+stable-ts = "^2.0.0"
+openai-whisper = "^20231117"
+cutlet = "^0.3.0"
+fugashi = "^1.3.0"
+unidic-lite = "^1.0.8"
+typer = "^0.9.0"
+ffmpeg-python = "^0.2.0"
+soundfile = "^0.12.1"
+torchcodec = "^0.1.0"
+
+[tool.poetry.group.dev.dependencies]
+# Add development dependencies here if needed in the future
+# pytest = "^7.0.0"
+# black = "^23.0.0"
+# ruff = "^0.1.0"
+
+[tool.poetry.scripts]
+kara-it = "src.main:app"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

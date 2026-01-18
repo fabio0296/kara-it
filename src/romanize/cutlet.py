@@ -1,8 +1,10 @@
 import cutlet
 from typing import List
-from ..interfaces import IRomanizer, TranscriptSegment
+from ..shared.types import IRomanizer, TranscriptSegment
 
 class CutletRomanizer(IRomanizer):
+    """Romanizer using Cutlet for Japanese text."""
+    
     def __init__(self, system: str = "hepburn"):
         self.katsu = cutlet.Cutlet(system)
         

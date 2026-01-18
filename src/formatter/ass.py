@@ -1,30 +1,10 @@
 from typing import List
-import datetime
-from ..interfaces import IFormatter, TranscriptSegment, WordSegment
-
-def seconds_to_ass_time(seconds: float) -> str:
-    """Converts seconds to H:MM:SS.cs format for ASS."""
-    td = datetime.timedelta(seconds=seconds)
-    # Total seconds
-    total_seconds = int(td.total_seconds())
-    hours = total_seconds // 3600
-    minutes = (total_seconds % 3600) // 60
-    secs = total_seconds % 60
-    # Centiseconds (microseconds / 10000)
-    cs = int(td.microseconds / 10000)
-    return f"{hours}:{minutes:02}:{secs:02}.{cs:02}"
-
-def seconds_to_srt_time(seconds: float) -> str:
-    """Converts seconds to HH:MM:SS,mmm format for SRT."""
-    td = datetime.timedelta(seconds=seconds)
-    total_seconds = int(td.total_seconds())
-    hours = total_seconds // 3600
-    minutes = (total_seconds % 3600) // 60
-    secs = total_seconds % 60
-    millis = int(td.microseconds / 1000)
-    return f"{hours:02}:{minutes:02}:{secs:02},{millis:03}"
+from ..shared.types import IFormatter, TranscriptSegment
+from .utils import seconds_to_ass_time
 
 class AssFormatter(IFormatter):
+    """Formatter for Advanced SubStation Alpha (.ass) subtitle format."""
+    
     def format(self, segments: List[TranscriptSegment], karaoke_mode: bool = False) -> str:
         lines = []
         # Header
@@ -73,23 +53,5 @@ class AssFormatter(IFormatter):
             # Usually Kanji is static while Romaji wipes.
             kanji_text = seg.text_kanji
             lines.append(f"Dialogue: 0,{start_str},{end_str},Kanji,,0,0,0,,{kanji_text}")
-            
-        return "\n".join(lines)
-
-class SrtFormatter(IFormatter):
-    def format(self, segments: List[TranscriptSegment], karaoke_mode: bool = False) -> str:
-        lines = []
-        for i, seg in enumerate(segments, 1):
-            lines.append(str(i))
-            start_str = seconds_to_srt_time(seg.start)
-            end_str = seconds_to_srt_time(seg.end)
-            lines.append(f"{start_str} --> {end_str}")
-            
-            text_block = seg.text_kanji
-            if seg.text_romaji:
-                text_block += "\n" + seg.text_romaji
-            
-            lines.append(text_block)
-            lines.append("") # Empty line
             
         return "\n".join(lines)

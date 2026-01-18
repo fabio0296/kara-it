@@ -66,21 +66,29 @@ Standard Homebrew FFmpeg does NOT support subtitle burning. You must compile it 
     cd kara-it
     ```
 
-2.  **Set up Virtual Environment**:
+2.  **Install Poetry** (if not already installed):
     ```bash
-    python3 -m venv venv
-    source venv/bin/activate
+    curl -sSL https://install.python-poetry.org | python3 -
+    
+    # Add Poetry to PATH (add to your shell config file: ~/.zshrc or ~/.bashrc)
+    export PATH="$HOME/.local/bin:$PATH"
     ```
 
 3.  **Install Dependencies**:
     ```bash
-    pip install -r requirements.txt
+    # Install all dependencies and create virtual environment
+    poetry install
+    
+    # Activate the virtual environment
+    poetry shell
     ```
 
 4.  **Install MeCab Dictionary**:
     ```bash
     python -m unidic_lite.download
     ```
+
+> **Note**: Poetry is configured to create the virtual environment in the project directory (`.venv/`). This keeps your dependencies isolated and makes it easy to manage.
 
 ## Usage
 
@@ -106,13 +114,13 @@ by default, the tool transcribes **everything**, including spoken words between 
 
 1.  **Transcribe first**:
     ```bash
-    python -m src.main transcribe live_video.mp4 --output transcript.json
+    poetry run python -m src.main transcribe live_video.mp4 --output transcript.json
     ```
 2.  **Edit the JSON**:
     Open `transcript.json` and manually remove the segments corresponding to the spoken parts.
 3.  **Continue the pipeline**:
     ```bash
-    python -m src.main romanize transcript.json --output romaji.json
-    python -m src.main format romaji.json --output subs.ass
-    python -m src.main burn live_video.mp4 subs.ass
+    poetry run python -m src.main romanize transcript.json --output romaji.json
+    poetry run python -m src.main format romaji.json --output subs.ass
+    poetry run python -m src.main burn live_video.mp4 subs.ass
     ```

@@ -3,9 +3,11 @@ import json
 import os
 from typing import Optional, List
 from .pipeline import KaraokePipeline
-from .interfaces import TranscriptSegment
-from .impl import StableWhisperTranscriber, CutletRomanizer, AssFormatter, SrtFormatter
-from .encoder import Encoder
+from .shared.types import TranscriptSegment
+from .transcribe import WhisperTranscriber
+from .romanize import CutletRomanizer
+from .formatter import AssFormatter, SrtFormatter, TxtFormatter
+from .burn import Encoder
 
 app = typer.Typer(help="Kara-It: Video to Romaji Karaoke Tool")
 
@@ -13,7 +15,10 @@ app = typer.Typer(help="Kara-It: Video to Romaji Karaoke Tool")
 def transcribe(
     video: str = typer.Argument(..., help="Path to input video file"),
     output: str = typer.Option(None, help="Path to output JSON file"),
-    model: str = typer.Option("base", help="Whisper model size")
+    model: str = typer.Option("base", help="Whisper model size"),
+    demucs: bool = typer.Option(False, help="Use Demucs for vocal isolation (Slow but better for music)"),
+    vad: bool = typer.Option(False, help="Use VAD to filter non-speech events"),
+    save_vocals: bool = typer.Option(False, help="Save isolated vocals to WAV file (requires --demucs)")
 ):
     """
     Step 1: Transcribe video to JSON (Japanese text & timestamps).
@@ -22,8 +27,16 @@ def transcribe(
         typer.echo(f"Error: File '{video}' not found.", err=True)
         raise typer.Exit(code=1)
 
-    transcriber = StableWhisperTranscriber(model_size=model)
-    segments = transcriber.transcribe(video)
+    transcriber = WhisperTranscriber(model_size=model)
+    transcribe_kwargs = {}
+    
+    if save_vocals and demucs:
+        base_name = os.path.splitext(video)[0]
+        vocals_filename = f"{base_name}_vocals.wav"
+        transcribe_kwargs["save_vocals_path"] = vocals_filename
+        typer.echo(f"Vocals will be saved to: {vocals_filename}")
+
+    segments = transcriber.transcribe(video, demucs=demucs, vad=vad, **transcribe_kwargs)
     
     data = [min_seg.to_dict() for min_seg in segments]
     
@@ -70,11 +83,11 @@ def romanize(
 def format(
     input_json: str = typer.Argument(..., help="Path to transcript JSON file"),
     output: str = typer.Option(None, help="Path to output subtitle file"),
-    format: str = typer.Option("ass", help="Subtitle format: 'ass' or 'srt'"),
+    format: str = typer.Option("ass", help="Subtitle format: 'ass', 'srt', or 'txt'"),
     karaoke: bool = typer.Option(True, help="Enable karaoke timing effects (ASS only)")
 ):
     """
-    Step 3: Convert JSON transcript to subtitle file (.ass/.srt).
+    Step 3: Convert JSON transcript to subtitle file (.ass/.srt/.txt).
     """
     if not os.path.exists(input_json):
         typer.echo(f"Error: File '{input_json}' not found.", err=True)
@@ -87,6 +100,9 @@ def format(
     if format.lower() == 'ass':
         formatter = AssFormatter()
         ext = '.ass'
+    elif format.lower() == 'txt':
+        formatter = TxtFormatter()
+        ext = '.txt'
     else:
         formatter = SrtFormatter()
         ext = '.srt'
@@ -109,7 +125,7 @@ def burn(
     video: str = typer.Argument(..., help="Path to input video file"),
     subtitles: str = typer.Argument(..., help="Path to subtitle file"),
     output: str = typer.Option(None, help="Path to output video file (overrides --video-format)"),
-    video_format: str = typer.Option("mkv", help="Output video format: 'mkv' (default) or 'mp4'")
+    video_format: str = typer.Option("mkv", help="Output video format: 'mkv' (default), 'mp4', or 'ts'")
 ):
     """
     Step 4: Burn subtitles into video. (Alias: only-burn)
@@ -121,8 +137,8 @@ def burn(
         typer.echo(f"Error: Subtitle '{subtitles}' not found.", err=True)
         raise typer.Exit(code=1)
 
-    if video_format not in ["mkv", "mp4"]:
-        typer.echo(f"Error: Invalid format '{video_format}'. Supported: mkv, mp4", err=True)
+    if video_format not in ["mkv", "mp4", "ts"]:
+        typer.echo(f"Error: Invalid format '{video_format}'. Supported: mkv, mp4, ts", err=True)
         raise typer.Exit(code=1)
 
     encoder = Encoder()
@@ -139,7 +155,7 @@ def only_burn(
     video: str = typer.Argument(..., help="Path to input video file"),
     subtitles: str = typer.Argument(..., help="Path to subtitle file"),
     output: str = typer.Option(None, help="Path to output video file"),
-    video_format: str = typer.Option("mkv", help="Output video format: 'mkv' or 'mp4'")
+    video_format: str = typer.Option("mkv", help="Output video format: 'mkv' or 'mp4' or 'ts'")
 ):
     """
     Alias for 'burn'. Only burn files into the video.
@@ -150,11 +166,14 @@ def only_burn(
 def generate(
     video: str = typer.Argument(..., help="Path to input video file"),
     model: str = typer.Option("base", help="Whisper model size"),
-    format: str = typer.Option("ass", help="Subtitle format: 'ass' or 'srt'"),
+    format: str = typer.Option("ass", help="Subtitle format: 'ass', 'srt', or 'txt'"),
     karaoke: bool = typer.Option(True, help="Enable karaoke timing effects (ASS only)"),
     burn: bool = typer.Option(True, help="Burn subtitles into a new video file"),
     extract_only: bool = typer.Option(False, help="Only extract/format subtitles (Imply --no-burn)"),
-    video_format: str = typer.Option("mkv", help="Output video format: 'mkv' (default) or 'mp4'")
+    video_format: str = typer.Option("mkv", help="Output video format: 'mkv' (default) or 'mp4'"),
+    demucs: bool = typer.Option(False, help="Use Demucs for vocal isolation (Slow but better for music)"),
+    vad: bool = typer.Option(False, help="Use VAD to filter non-speech events"),
+    save_vocals: bool = typer.Option(False, help="Save isolated vocals to WAV file (requires --demucs)")
 ):
     """
     All-in-one: Generate Romaji lyrics and subtitles for a video.
@@ -163,8 +182,8 @@ def generate(
         typer.echo(f"Error: File '{video}' not found.", err=True)
         raise typer.Exit(code=1)
 
-    if video_format not in ["mkv", "mp4"]:
-        typer.echo(f"Error: Invalid format '{video_format}'. Supported: mkv, mp4", err=True)
+    if video_format not in ["mkv", "mp4", "ts"]:
+        typer.echo(f"Error: Invalid format '{video_format}'. Supported: mkv, mp4, ts", err=True)
         raise typer.Exit(code=1)
 
     typer.echo(f"Starting Kara-It for: {video}")
@@ -182,7 +201,10 @@ def generate(
             output_format=format,
             karaoke_mode=karaoke,
             burn_in=burn,
-            video_format=video_format
+            video_format=video_format,
+            demucs=demucs,
+            vad=vad,
+            save_vocals=save_vocals
         )
         typer.echo(f"Success! Output saved to: {output}")
         
